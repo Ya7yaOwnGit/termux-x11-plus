@@ -13,7 +13,7 @@ The Plus controls are an optional floating edge panel designed for touch use:
 - Touch ripple feedback and animated panel transitions.
 - A Nord-inspired dark fallback palette, with Android system accent colors used on Android 12 and later when available.
 
-These controls are an Android app enhancement. They do not replace the X server, the Termux command-line companion, or your desktop environment. The Plus UI is still being developed, so treat visual details as evolving rather than as a finished Material 3 Expressive implementation.
+These controls are an Android app enhancement. They do not replace the X server, the Termux command-line companion, or your desktop environment. The controls now use the official Material Components for Android 1.14.0 Material 3 Expressive theme and widgets. The UI remains under active development and still needs a successful CI build and on-device testing.
 
 ## Installation
 
@@ -58,7 +58,8 @@ When using `proot` or `proot-distro`, follow the upstream [PRoot instructions](R
 
 ## Compatibility
 
-- **Android:** Android 7.0 (API 24) or later, matching the project's minimum SDK.
+- **Android runtime:** Android 7.0 (API 24) or later, matching the project's minimum SDK.
+- **Build SDK:** Android SDK 36.1 is used to compile the Material 3 Expressive components. This does not raise the minimum Android version or require Android 16 on the device.
 - **Termux companion:** Required, installed separately through the Termux graphical repository.
 - **Shared UID:** Requires a compatible GitHub-signed Termux installation. Do not select the shared-UID APK for F-Droid or Google Play Termux.
 - **Android 10:** Supported by the app's minimum SDK. Android 12+ system accent integration is optional; older Android versions use the Nord fallback palette.
