@@ -56,7 +56,7 @@ jobs:
       shell: bash
       run: |
         SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-        yes | "$SDKMANAGER" --licenses >/dev/null
+        yes | "$SDKMANAGER" --licenses >/dev/null || true
         "$SDKMANAGER" "platforms;android-36.1"
     - name: Build
       run: ./gradlew assembleDebug assembleRelease
