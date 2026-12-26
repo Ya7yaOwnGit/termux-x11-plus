@@ -399,6 +399,7 @@ public class MainActivity extends AppCompatActivity {
         onPreferencesChanged("");
 
         toggleExtraKeys(false, false);
+        EdgeControlsView.attach(this);
 
         initStylusAuxButtons();
         initMouseAuxButtons();
