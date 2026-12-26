@@ -23,8 +23,9 @@ def aidlHeaders = layout.buildDirectory.dir('generated/aidl_headers').get().asFi
 
 android {
     namespace 'com.termux.x11'
-    //noinspection GrDeprecatedAPIUsage
-    compileSdkVersion 34
+    compileSdk {
+        version = release(36) { minorApiLevel = 1 }
+    }
     ndkVersion termuxX11NdkVersion
     defaultConfig {
         minSdkVersion 24
@@ -51,6 +52,7 @@ dependencies {
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.5.0"
     implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0'
     implementation 'androidx.preference:preference:1.2.1'
+    implementation 'com.google.android.material:material:1.14.0'
     compileOnly project(':shell-loader:stub')
 }
 afterEvaluate {
