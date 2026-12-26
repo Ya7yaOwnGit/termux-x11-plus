@@ -4,8 +4,6 @@ import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.Gravity;
@@ -19,20 +17,25 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Floating X11 controls with Monet colors, touch feedback and expressive motion. */
+/** Material 3 Expressive floating controls for the Termux:X11 Plus edition. */
 final class EdgeControlsView {
     private final MainActivity activity;
     private final FrameLayout root;
-    private final LinearLayout shell, panel, content;
+    private final LinearLayout shell, content;
+    private final MaterialCardView panel;
     private final ScrollView scroll;
-    private final TextView handle;
+    private final MaterialButton handle;
     private final View scrim;
     private final Palette colors;
     private final Map<String, Boolean> modifiers = new LinkedHashMap<>();
-    private final Map<String, TextView> modifierViews = new LinkedHashMap<>();
+    private final Map<String, MaterialButton> modifierViews = new LinkedHashMap<>();
     private float downRawY, startTranslationY;
     private boolean expanded;
 
@@ -62,21 +65,23 @@ final class EdgeControlsView {
         shell.setClipChildren(false);
         shell.setClipToPadding(false);
 
-        panel = new LinearLayout(activity);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(12), dp(12), dp(12), dp(12));
-        panel.setBackground(shape(colors.surface, 26));
-        panel.setElevation(dp(12));
+        panel = new MaterialCardView(activity);
+        panel.setRadius(dp(28));
+        panel.setCardBackgroundColor(colors.surface);
+        panel.setCardElevation(dp(12));
+        panel.setUseCompatPadding(false);
+        panel.setPreventCornerOverlap(true);
         panel.setVisibility(View.GONE);
         panel.setLayoutParams(new LinearLayout.LayoutParams(dp(248), ViewGroup.LayoutParams.WRAP_CONTENT));
 
         content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(12), dp(12), dp(12), dp(12));
         scroll = new ScrollView(activity);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
         scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
-        panel.addView(scroll, new LinearLayout.LayoutParams(-1, dp(440)));
+        panel.addView(scroll, new MaterialCardView.LayoutParams(-1, dp(440)));
         buildPanel();
         root.post(() -> {
             int available = Math.max(dp(180), root.getHeight() - dp(32));
@@ -85,16 +90,25 @@ final class EdgeControlsView {
             scroll.setLayoutParams(params);
         });
 
-        handle = new TextView(activity);
+        handle = new MaterialButton(activity);
         handle.setText("‹");
         handle.setTextSize(26);
         handle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         handle.setTextColor(colors.onPrimary);
-        handle.setGravity(Gravity.CENTER);
-        handle.setBackground(ripple(colors.primary, 20));
+        handle.setBackgroundTintList(ColorStateList.valueOf(colors.primary));
+        handle.setRippleColor(ColorStateList.valueOf(withAlpha(colors.onPrimary, 46)));
+        handle.setCornerRadius(dp(22));
+        handle.setInsetTop(0);
+        handle.setInsetBottom(0);
+        handle.setInsetLeft(0);
+        handle.setInsetRight(0);
+        handle.setMinWidth(0);
+        handle.setMinHeight(dp(72));
+        handle.setPadding(dp(3), 0, dp(3), 0);
         handle.setElevation(dp(14));
-        handle.setContentDescription("Open X11 controls");
-        handle.setLayoutParams(new LinearLayout.LayoutParams(dp(34), dp(72)));
+        handle.setAllCaps(false);
+        handle.setContentDescription("Open X11 Plus controls");
+        handle.setLayoutParams(new LinearLayout.LayoutParams(dp(38), dp(72)));
         handle.setOnClickListener(v -> { if (expanded) closePanel(); else openPanel(); });
         handle.setOnTouchListener((v, event) -> {
             switch (event.getAction()) {
@@ -133,7 +147,7 @@ final class EdgeControlsView {
         sectionLabel("MODIFIERS");
         LinearLayout mods = row();
         for (String name : modifiers.keySet()) {
-            TextView key = keyButton(name, true);
+            MaterialButton key = keyButton(name, true);
             modifierViews.put(name, key);
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(46), 1);
             p.setMargins(dp(2), 0, dp(2), dp(4));
@@ -170,7 +184,7 @@ final class EdgeControlsView {
     private void addKeyRow(String[] labels) {
         LinearLayout line = row();
         for (String label : labels) {
-            TextView key = keyButton(label, false);
+            MaterialButton key = keyButton(label, false);
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(46), 1);
             p.setMargins(dp(2), dp(2), dp(2), dp(2));
             line.addView(key, p);
@@ -178,14 +192,26 @@ final class EdgeControlsView {
         content.addView(line);
     }
 
-    private TextView keyButton(String label, boolean modifier) {
-        TextView button = text(label, modifier ? 10 : 13, colors.onSurface, true);
+    private MaterialButton keyButton(String label, boolean modifier) {
+        MaterialButton button = new MaterialButton(activity);
+        button.setText(label);
+        button.setTextSize(modifier ? 10 : 13);
+        button.setTextColor(colors.onSurface);
+        button.setAllCaps(false);
         button.setGravity(Gravity.CENTER);
+        button.setMinWidth(0);
         button.setMinHeight(dp(46));
-        button.setBackground(ripple(colors.keySurface, 15));
+        button.setInsetTop(0);
+        button.setInsetBottom(0);
+        button.setInsetLeft(0);
+        button.setInsetRight(0);
+        button.setCornerRadius(dp(modifier ? 15 : 17));
+        button.setBackgroundTintList(ColorStateList.valueOf(colors.keySurface));
+        button.setRippleColor(ColorStateList.valueOf(withAlpha(colors.primary, 64)));
         button.setClickable(true);
         button.setFocusable(true);
         button.setContentDescription(label + (modifier ? " modifier" : " key"));
+        button.setCheckable(modifier);
         button.setOnClickListener(v -> {
             if (modifier) {
                 modifiers.put(label, !Boolean.TRUE.equals(modifiers.get(label)));
@@ -196,22 +222,24 @@ final class EdgeControlsView {
     }
 
     private void addAction(LinearLayout line, String glyph, String title, String description, Runnable action) {
-        LinearLayout item = new LinearLayout(activity);
-        item.setOrientation(LinearLayout.VERTICAL);
+        MaterialButton item = new MaterialButton(activity);
+        item.setText(glyph + "\n" + title);
+        item.setTextSize(12);
+        item.setTextColor(colors.onSurface);
+        item.setAllCaps(false);
         item.setGravity(Gravity.CENTER);
-        item.setPadding(dp(3), dp(7), dp(3), dp(7));
-        item.setBackground(ripple(colors.keySurface, 16));
-        item.setClickable(true);
-        item.setFocusable(true);
+        item.setMinWidth(0);
+        item.setMinHeight(dp(66));
+        item.setInsetTop(0);
+        item.setInsetBottom(0);
+        item.setInsetLeft(0);
+        item.setInsetRight(0);
+        item.setCornerRadius(dp(18));
+        item.setBackgroundTintList(ColorStateList.valueOf(colors.keySurface));
+        item.setRippleColor(ColorStateList.valueOf(withAlpha(colors.primary, 64)));
         item.setContentDescription(description);
-        TextView icon = text(glyph, 19, colors.primary, true);
-        icon.setGravity(Gravity.CENTER);
-        TextView caption = text(title, 11, colors.onSurface, true);
-        caption.setGravity(Gravity.CENTER);
-        item.addView(icon);
-        item.addView(caption);
         item.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(62), 1);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(66), 1);
         p.setMargins(dp(2), dp(3), dp(2), 0);
         line.addView(item, p);
     }
@@ -226,17 +254,17 @@ final class EdgeControlsView {
         panel.setScaleY(0.88f);
         panel.setTranslationX(dp(14));
         panel.animate().alpha(1f).scaleX(1f).scaleY(1f).translationX(0f)
-                .setDuration(260).setInterpolator(new OvershootInterpolator(0.75f)).start();
+                .setDuration(280).setInterpolator(new OvershootInterpolator(0.72f)).start();
         handle.animate().rotation(180f).setDuration(220)
                 .setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f)).start();
-        handle.setContentDescription("Close X11 controls");
+        handle.setContentDescription("Close X11 Plus controls");
     }
 
     private void closePanel() {
         if (!expanded) return;
         expanded = false;
         panel.animate().alpha(0f).scaleX(0.92f).scaleY(0.92f).translationX(dp(10))
-                .setDuration(160).setInterpolator(new PathInterpolator(0.4f, 0f, 1f, 1f))
+                .setDuration(170).setInterpolator(new PathInterpolator(0.4f, 0f, 1f, 1f))
                 .withEndAction(() -> {
                     if (!expanded) {
                         panel.setVisibility(View.GONE);
@@ -245,17 +273,21 @@ final class EdgeControlsView {
                 }).start();
         handle.animate().rotation(0f).setDuration(200)
                 .setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f)).start();
-        handle.setContentDescription("Open X11 controls");
+        handle.setContentDescription("Open X11 Plus controls");
         scrim.setVisibility(View.GONE);
     }
 
     private void updateModifier(String name) {
-        TextView view = modifierViews.get(name);
+        MaterialButton view = modifierViews.get(name);
         boolean active = Boolean.TRUE.equals(modifiers.get(name));
         if (view != null) {
-            view.setBackground(ripple(active ? colors.selected : colors.keySurface, 15));
+            view.setChecked(active);
+            view.setText((active ? "✓ " : "") + name);
+            view.setBackgroundTintList(ColorStateList.valueOf(active ? colors.selected : colors.keySurface));
             view.setTextColor(active ? colors.onPrimary : colors.onSurface);
-            view.setSelected(active);
+            view.animate().scaleX(active ? 1.035f : 1f).scaleY(active ? 1.035f : 1f)
+                    .setDuration(170).setInterpolator(new OvershootInterpolator(1.1f)).start();
+            view.setCornerRadius(dp(active ? 22 : 15));
         }
     }
 
@@ -310,19 +342,6 @@ final class EdgeControlsView {
         return line;
     }
 
-    private RippleDrawable ripple(int fill, int radius) {
-        GradientDrawable mask = shape(Color.WHITE, radius);
-        return new RippleDrawable(ColorStateList.valueOf(withAlpha(colors.primary, 58)),
-                shape(fill, radius), mask);
-    }
-
-    private GradientDrawable shape(int color, int radius) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(dp(radius));
-        return d;
-    }
-
     private int withAlpha(int color, int alpha) {
         return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color));
     }
@@ -341,11 +360,11 @@ final class EdgeControlsView {
         }
         static Palette from(MainActivity activity) {
             int primary = Color.rgb(136, 192, 208);
-            int onPrimary = Color.rgb(35, 43, 58);
-            int surface = Color.rgb(35, 43, 58);
-            int keySurface = Color.rgb(59, 70, 89);
+            int onPrimary = Color.rgb(46, 52, 64);
+            int surface = Color.rgb(46, 52, 64);
+            int keySurface = Color.rgb(59, 66, 82);
             int onSurface = Color.rgb(236, 239, 244);
-            int secondary = Color.rgb(180, 190, 205);
+            int secondary = Color.rgb(216, 222, 233);
             int selected = Color.rgb(94, 129, 172);
             if (Build.VERSION.SDK_INT >= 31) {
                 Resources system = Resources.getSystem();
