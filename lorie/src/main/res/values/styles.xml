@@ -1,5 +1,27 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="PrivateResource" tools:override="true">
-    <style name="LorieAppTheme" parent="@style/Theme.AppCompat.NoActionBar">
+    <style name="LorieAppTheme" parent="@style/Theme.Material3Expressive.Dark.NoActionBar">
+        <item name="colorPrimary">#88c0d0</item>
+        <item name="colorOnPrimary">#2e3440</item>
+        <item name="colorPrimaryContainer">#5e81ac</item>
+        <item name="colorOnPrimaryContainer">#eceff4</item>
+        <item name="colorSecondary">#81a1c1</item>
+        <item name="colorOnSecondary">#2e3440</item>
+        <item name="colorSecondaryContainer">#4c566a</item>
+        <item name="colorOnSecondaryContainer">#e5e9f0</item>
+        <item name="colorTertiary">#a3be8c</item>
+        <item name="colorOnTertiary">#2e3440</item>
+        <item name="colorTertiaryContainer">#b48ead</item>
+        <item name="colorOnTertiaryContainer">#2e3440</item>
+        <item name="colorSurface">#2e3440</item>
+        <item name="colorOnSurface">#eceff4</item>
+        <item name="colorSurfaceVariant">#434c5e</item>
+        <item name="colorOnSurfaceVariant">#d8dee9</item>
+        <item name="colorOutline">#4c566a</item>
+        <item name="colorError">#bf616a</item>
+        <item name="colorOnError">#2e3440</item>
+        <item name="colorErrorContainer">#bf616a</item>
+        <item name="colorOnErrorContainer">#2e3440</item>
+        <item name="android:colorBackground">#2e3440</item>
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
