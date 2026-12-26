@@ -52,6 +52,12 @@ jobs:
             ${{ runner.os }}-gradle-
     - name: Fetch submodules
       run: git submodule update --init --recursive --jobs 8 --depth 1
+    - name: Install Android SDK 36.1
+      shell: bash
+      run: |
+        SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+        yes | "$SDKMANAGER" --licenses >/dev/null
+        "$SDKMANAGER" "platforms;android-36.1"
     - name: Build
       run: ./gradlew assembleDebug assembleRelease
     - name: Store default-debug APK
