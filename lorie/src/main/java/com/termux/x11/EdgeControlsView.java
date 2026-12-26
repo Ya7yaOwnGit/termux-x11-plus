@@ -1,189 +1,262 @@
 package com.termux.x11;
 
+import android.content.res.ColorStateList;
+import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.OvershootInterpolator;
+import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Floating, edge-mounted controls for touch-first X11 sessions. */
+/** Floating X11 controls with Monet colors, touch feedback and expressive motion. */
 final class EdgeControlsView {
-    private static final int BG = Color.rgb(35, 43, 58);
-    private static final int SURFACE = Color.rgb(46, 56, 74);
-    private static final int PRIMARY = Color.rgb(136, 192, 208);
-    private static final int TEXT = Color.rgb(236, 239, 244);
-    private static final int MUTED = Color.rgb(180, 190, 205);
-    private static final int ACTIVE = Color.rgb(94, 129, 172);
-
     private final MainActivity activity;
     private final FrameLayout root;
-    private final LinearLayout shell;
-    private final LinearLayout panel;
-    private final LinearLayout content;
+    private final LinearLayout shell, panel, content;
     private final ScrollView scroll;
     private final TextView handle;
+    private final View scrim;
+    private final Palette colors;
     private final Map<String, Boolean> modifiers = new LinkedHashMap<>();
-    private float downRawY;
-    private float startTranslationY;
+    private final Map<String, TextView> modifierViews = new LinkedHashMap<>();
+    private float downRawY, startTranslationY;
+    private boolean expanded;
 
     static void attach(MainActivity activity) {
         View content = activity.findViewById(android.R.id.content);
-        if (content instanceof FrameLayout)
-            new EdgeControlsView(activity, (FrameLayout) content);
+        if (content instanceof FrameLayout) new EdgeControlsView(activity, (FrameLayout) content);
     }
 
     private EdgeControlsView(MainActivity activity, FrameLayout root) {
         this.activity = activity;
         this.root = root;
+        colors = Palette.from(activity);
         modifiers.put("CTRL", false);
         modifiers.put("ALT", false);
         modifiers.put("SHIFT", false);
         modifiers.put("SUPER", false);
 
+        scrim = new View(activity);
+        scrim.setBackgroundColor(Color.TRANSPARENT);
+        scrim.setVisibility(View.GONE);
+        scrim.setOnClickListener(v -> closePanel());
+        root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+
         shell = new LinearLayout(activity);
         shell.setGravity(Gravity.CENTER_VERTICAL);
         shell.setOrientation(LinearLayout.HORIZONTAL);
+        shell.setClipChildren(false);
+        shell.setClipToPadding(false);
 
         panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(12), dp(12), dp(12), dp(12));
-        panel.setBackground(roundRect(BG, 24));
+        panel.setBackground(shape(colors.surface, 26));
         panel.setElevation(dp(12));
         panel.setVisibility(View.GONE);
-        panel.setLayoutParams(new LinearLayout.LayoutParams(dp(236), ViewGroup.LayoutParams.WRAP_CONTENT));
+        panel.setLayoutParams(new LinearLayout.LayoutParams(dp(248), ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        content = new LinearLayout(activity);
+        content.setOrientation(LinearLayout.VERTICAL);
+        scroll = new ScrollView(activity);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, dp(440)));
         buildPanel();
+        root.post(() -> {
+            int available = Math.max(dp(180), root.getHeight() - dp(32));
+            ViewGroup.LayoutParams params = scroll.getLayoutParams();
+            params.height = Math.min(dp(500), available);
+            scroll.setLayoutParams(params);
+        });
 
         handle = new TextView(activity);
         handle.setText("‹");
-        handle.setTextSize(25);
-        handle.setTypeface(Typeface.DEFAULT_BOLD);
-        handle.setTextColor(TEXT);
+        handle.setTextSize(26);
+        handle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        handle.setTextColor(colors.onPrimary);
         handle.setGravity(Gravity.CENTER);
-        handle.setBackground(roundRect(ACTIVE, 18));
+        handle.setBackground(ripple(colors.primary, 20));
         handle.setElevation(dp(14));
         handle.setContentDescription("Open X11 controls");
-        handle.setLayoutParams(new LinearLayout.LayoutParams(dp(28), dp(76)));
-        handle.setOnClickListener(v -> {
-            boolean opening = panel.getVisibility() != View.VISIBLE;
-            panel.setVisibility(opening ? View.VISIBLE : View.GONE);
-            handle.setText(opening ? "›" : "‹");
-            handle.setContentDescription(opening ? "Close X11 controls" : "Open X11 controls");
-        });
+        handle.setLayoutParams(new LinearLayout.LayoutParams(dp(34), dp(72)));
+        handle.setOnClickListener(v -> { if (expanded) closePanel(); else openPanel(); });
         handle.setOnTouchListener((v, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                downRawY = event.getRawY();
-                startTranslationY = shell.getTranslationY();
-                return true;
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    downRawY = event.getRawY();
+                    startTranslationY = shell.getTranslationY();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    float next = startTranslationY + event.getRawY() - downRawY;
+                    float limit = Math.max(0, (root.getHeight() - shell.getHeight()) / 2f);
+                    shell.setTranslationY(Math.max(-limit, Math.min(limit, next)));
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    if (Math.abs(event.getRawY() - downRawY) < dp(8)) v.performClick();
+                    else v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                    return true;
+                default: return true;
             }
-            if (event.getAction() == MotionEvent.ACTION_MOVE) {
-                float next = startTranslationY + event.getRawY() - downRawY;
-                float limit = Math.max(0, (root.getHeight() - shell.getHeight()) / 2f);
-                shell.setTranslationY(Math.max(-limit, Math.min(limit, next)));
-                return true;
-            }
-            if (event.getAction() == MotionEvent.ACTION_UP) {
-                if (Math.abs(event.getRawY() - downRawY) < dp(8)) v.performClick();
-                return true;
-            }
-            return true;
         });
 
         shell.addView(panel);
         shell.addView(handle);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         lp.rightMargin = dp(2);
         root.addView(shell, lp);
     }
 
     private void buildPanel() {
-        TextView heading = new TextView(activity);
-        heading.setText("X11 controls");
-        heading.setTextColor(TEXT);
-        heading.setTextSize(17);
-        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        heading.setPadding(dp(4), dp(2), dp(4), dp(10));
-        content.addView(heading);
+        TextView title = text("Quick controls", 19, colors.onSurface, true);
+        title.setPadding(dp(3), 0, dp(3), dp(2));
+        content.addView(title);
+        TextView subtitle = text("Shortcuts for your X11 session", 12, colors.secondaryText, false);
+        subtitle.setPadding(dp(3), 0, dp(3), dp(12));
+        content.addView(subtitle);
 
-        TextView hint = new TextView(activity);
-        hint.setText("Sticky modifiers · tap again to release");
-        hint.setTextColor(MUTED);
-        hint.setTextSize(11);
-        hint.setPadding(dp(4), 0, dp(4), dp(10));
-        panel.addView(hint);
-
+        sectionLabel("MODIFIERS");
         LinearLayout mods = row();
         for (String name : modifiers.keySet()) {
             TextView key = keyButton(name, true);
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(42), 1);
+            modifierViews.put(name, key);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(46), 1);
             p.setMargins(dp(2), 0, dp(2), dp(4));
             mods.addView(key, p);
         }
-        panel.addView(mods);
+        content.addView(mods);
 
-        String[][] keys = {
-                {"ESC", "TAB", "⌫"},
-                {"↑", "←", "↓", "→"},
-                {"ENTER", "PGUP", "PGDN"}
-        };
-        for (String[] group : keys) {
-            LinearLayout line = row();
-            for (String label : group) {
-                TextView key = keyButton(label, false);
-                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(42), 1);
-                p.setMargins(dp(2), dp(2), dp(2), dp(2));
-                line.addView(key, p);
-            }
-            panel.addView(line);
-        }
+        sectionLabel("NAVIGATION");
+        addKeyRow(new String[]{"ESC", "TAB", "⌫"});
+        addKeyRow(new String[]{"↑", "←", "↓", "→"});
+        addKeyRow(new String[]{"ENTER", "PGUP", "PGDN"});
 
+        sectionLabel("SESSION");
         LinearLayout actions = row();
-        addAction(actions, "⌨", "Keyboard", () -> activity.toggleKeyboardVisibility());
-        addAction(actions, "◉", "Mouse", () -> activity.toggleMouseAuxButtons());
-        panel.addView(actions);
+        addAction(actions, "⌨", "Keyboard", "Toggle on-screen keyboard", activity::toggleKeyboardVisibility);
+        addAction(actions, "◉", "Mouse", "Show or hide mouse buttons", activity::toggleMouseAuxButtons);
+        content.addView(actions);
 
         LinearLayout footer = row();
-        addAction(footer, "⚙", "Settings", () ->
+        addAction(footer, "⚙", "Settings", "Open X11 settings", () ->
                 activity.startActivity(new android.content.Intent(activity, LoriePreferences.class)
                         .setAction(android.content.Intent.ACTION_MAIN)));
-        addAction(footer, "×", "Exit", activity::finish);
-        panel.addView(footer);
+        addAction(footer, "×", "Exit", "Close Termux:X11", activity::finish);
+        content.addView(footer);
+    }
+
+    private void sectionLabel(String value) {
+        TextView label = text(value, 10, colors.secondaryText, true);
+        label.setLetterSpacing(0.10f);
+        label.setPadding(dp(3), dp(10), dp(3), dp(6));
+        content.addView(label);
+    }
+
+    private void addKeyRow(String[] labels) {
+        LinearLayout line = row();
+        for (String label : labels) {
+            TextView key = keyButton(label, false);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(46), 1);
+            p.setMargins(dp(2), dp(2), dp(2), dp(2));
+            line.addView(key, p);
+        }
+        content.addView(line);
     }
 
     private TextView keyButton(String label, boolean modifier) {
-        TextView button = new TextView(activity);
-        button.setText(label);
-        button.setTextColor(TEXT);
-        button.setTextSize(modifier ? 11 : 13);
-        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        TextView button = text(label, modifier ? 10 : 13, colors.onSurface, true);
         button.setGravity(Gravity.CENTER);
-        button.setBackground(roundRect(SURFACE, 14));
+        button.setMinHeight(dp(46));
+        button.setBackground(ripple(colors.keySurface, 15));
         button.setClickable(true);
         button.setFocusable(true);
+        button.setContentDescription(label + (modifier ? " modifier" : " key"));
         button.setOnClickListener(v -> {
             if (modifier) {
-                boolean active = !Boolean.TRUE.equals(modifiers.get(label));
-                modifiers.put(label, active);
-                button.setBackground(roundRect(active ? ACTIVE : SURFACE, 14));
-                button.setTextColor(active ? Color.WHITE : TEXT);
-            } else {
-                sendKey(keyCode(label));
-            }
+                modifiers.put(label, !Boolean.TRUE.equals(modifiers.get(label)));
+                updateModifier(label);
+            } else sendKey(keyCode(label));
         });
         return button;
+    }
+
+    private void addAction(LinearLayout line, String glyph, String title, String description, Runnable action) {
+        LinearLayout item = new LinearLayout(activity);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER);
+        item.setPadding(dp(3), dp(7), dp(3), dp(7));
+        item.setBackground(ripple(colors.keySurface, 16));
+        item.setClickable(true);
+        item.setFocusable(true);
+        item.setContentDescription(description);
+        TextView icon = text(glyph, 19, colors.primary, true);
+        icon.setGravity(Gravity.CENTER);
+        TextView caption = text(title, 11, colors.onSurface, true);
+        caption.setGravity(Gravity.CENTER);
+        item.addView(icon);
+        item.addView(caption);
+        item.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(62), 1);
+        p.setMargins(dp(2), dp(3), dp(2), 0);
+        line.addView(item, p);
+    }
+
+    private void openPanel() {
+        if (expanded) return;
+        expanded = true;
+        scrim.setVisibility(View.VISIBLE);
+        panel.setVisibility(View.VISIBLE);
+        panel.setAlpha(0f);
+        panel.setScaleX(0.88f);
+        panel.setScaleY(0.88f);
+        panel.setTranslationX(dp(14));
+        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).translationX(0f)
+                .setDuration(260).setInterpolator(new OvershootInterpolator(0.75f)).start();
+        handle.animate().rotation(180f).setDuration(220)
+                .setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f)).start();
+        handle.setContentDescription("Close X11 controls");
+    }
+
+    private void closePanel() {
+        if (!expanded) return;
+        expanded = false;
+        panel.animate().alpha(0f).scaleX(0.92f).scaleY(0.92f).translationX(dp(10))
+                .setDuration(160).setInterpolator(new PathInterpolator(0.4f, 0f, 1f, 1f))
+                .withEndAction(() -> {
+                    if (!expanded) {
+                        panel.setVisibility(View.GONE);
+                        panel.setTranslationX(0f);
+                    }
+                }).start();
+        handle.animate().rotation(0f).setDuration(200)
+                .setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f)).start();
+        handle.setContentDescription("Open X11 controls");
+        scrim.setVisibility(View.GONE);
+    }
+
+    private void updateModifier(String name) {
+        TextView view = modifierViews.get(name);
+        boolean active = Boolean.TRUE.equals(modifiers.get(name));
+        if (view != null) {
+            view.setBackground(ripple(active ? colors.selected : colors.keySurface, 15));
+            view.setTextColor(active ? colors.onPrimary : colors.onSurface);
+            view.setSelected(active);
+        }
     }
 
     private int keyCode(String label) {
@@ -209,46 +282,25 @@ final class EdgeControlsView {
         if (Boolean.TRUE.equals(modifiers.get("ALT"))) meta |= KeyEvent.META_ALT_ON | KeyEvent.META_ALT_LEFT_ON;
         if (Boolean.TRUE.equals(modifiers.get("SHIFT"))) meta |= KeyEvent.META_SHIFT_ON | KeyEvent.META_SHIFT_LEFT_ON;
         if (Boolean.TRUE.equals(modifiers.get("SUPER"))) meta |= KeyEvent.META_META_ON | KeyEvent.META_META_LEFT_ON;
-
         long now = SystemClock.uptimeMillis();
         activity.handleKey(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, meta));
         activity.handleKey(new KeyEvent(now, SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, code, 0, meta));
         for (String name : modifiers.keySet()) {
             if (Boolean.TRUE.equals(modifiers.get(name))) {
                 modifiers.put(name, false);
-                refreshModifier(name);
+                updateModifier(name);
             }
         }
     }
 
-    private void refreshModifier(String name) {
-        for (int i = 0; i < panel.getChildCount(); i++) {
-            View child = panel.getChildAt(i);
-            if (child instanceof LinearLayout) {
-                LinearLayout line = (LinearLayout) child;
-                for (int j = 0; j < line.getChildCount(); j++) {
-                    View item = line.getChildAt(j);
-                    if (item instanceof TextView && name.contentEquals(((TextView) item).getText())) {
-                        item.setBackground(roundRect(SURFACE, 14));
-                        ((TextView) item).setTextColor(TEXT);
-                    }
-                }
-            }
-        }
-    }
-
-    private void addAction(LinearLayout line, String icon, String title, Runnable action) {
-        TextView button = new TextView(activity);
-        button.setText(icon + "\n" + title);
-        button.setTextColor(TEXT);
-        button.setTextSize(11);
-        button.setGravity(Gravity.CENTER);
-        button.setBackground(roundRect(SURFACE, 14));
-        button.setPadding(dp(4), dp(8), dp(4), dp(8));
-        button.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(54), 1);
-        p.setMargins(dp(2), dp(5), dp(2), 0);
-        line.addView(button, p);
+    private TextView text(String value, float size, int color, boolean bold) {
+        TextView view = new TextView(activity);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setTypeface(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        return view;
     }
 
     private LinearLayout row() {
@@ -258,14 +310,60 @@ final class EdgeControlsView {
         return line;
     }
 
-    private GradientDrawable roundRect(int color, int radius) {
+    private RippleDrawable ripple(int fill, int radius) {
+        GradientDrawable mask = shape(Color.WHITE, radius);
+        return new RippleDrawable(ColorStateList.valueOf(withAlpha(colors.primary, 58)),
+                shape(fill, radius), mask);
+    }
+
+    private GradientDrawable shape(int color, int radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(dp(radius));
         return d;
     }
 
+    private int withAlpha(int color, int alpha) {
+        return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color));
+    }
+
     private int dp(float value) {
         return (int) (value * activity.getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private static final class Palette {
+        final int primary, onPrimary, surface, keySurface, onSurface, secondaryText, selected;
+        Palette(int primary, int onPrimary, int surface, int keySurface,
+                int onSurface, int secondaryText, int selected) {
+            this.primary = primary; this.onPrimary = onPrimary; this.surface = surface;
+            this.keySurface = keySurface; this.onSurface = onSurface;
+            this.secondaryText = secondaryText; this.selected = selected;
+        }
+        static Palette from(MainActivity activity) {
+            int primary = Color.rgb(136, 192, 208);
+            int onPrimary = Color.rgb(35, 43, 58);
+            int surface = Color.rgb(35, 43, 58);
+            int keySurface = Color.rgb(59, 70, 89);
+            int onSurface = Color.rgb(236, 239, 244);
+            int secondary = Color.rgb(180, 190, 205);
+            int selected = Color.rgb(94, 129, 172);
+            if (Build.VERSION.SDK_INT >= 31) {
+                Resources system = Resources.getSystem();
+                primary = systemColor(system, "system_accent1_200", primary);
+                onPrimary = systemColor(system, "system_accent1_900", onPrimary);
+                surface = systemColor(system, "system_neutral1_900", surface);
+                keySurface = systemColor(system, "system_neutral1_800", keySurface);
+                onSurface = systemColor(system, "system_neutral1_100", onSurface);
+                secondary = systemColor(system, "system_neutral2_300", secondary);
+                selected = systemColor(system, "system_accent1_700", selected);
+            }
+            return new Palette(primary, onPrimary, surface, keySurface, onSurface, secondary, selected);
+        }
+        private static int systemColor(Resources r, String name, int fallback) {
+            try {
+                int id = r.getIdentifier(name, "color", "android");
+                return id == 0 ? fallback : r.getColor(id);
+            } catch (RuntimeException ignored) { return fallback; }
+        }
     }
 }
