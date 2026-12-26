@@ -30,6 +30,8 @@ final class EdgeControlsView {
     private final FrameLayout root;
     private final LinearLayout shell;
     private final LinearLayout panel;
+    private final LinearLayout content;
+    private final ScrollView scroll;
     private final TextView handle;
     private final Map<String, Boolean> modifiers = new LinkedHashMap<>();
     private float downRawY;
@@ -114,7 +116,7 @@ final class EdgeControlsView {
         heading.setTextSize(17);
         heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         heading.setPadding(dp(4), dp(2), dp(4), dp(10));
-        panel.addView(heading);
+        content.addView(heading);
 
         TextView hint = new TextView(activity);
         hint.setText("Sticky modifiers · tap again to release");
