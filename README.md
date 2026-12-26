@@ -1,9 +1,11 @@
 
 # Termux:X11
 
-[![Nightly build](https://github.com/termux/termux-x11/actions/workflows/debug_build.yml/badge.svg?branch=master)](https://github.com/termux/termux-x11/actions/workflows/debug_build.yml) [![Join the chat at https://gitter.im/termux/termux](https://badges.gitter.im/termux/termux.svg)](https://gitter.im/termux/termux) [![Join the Termux discord server](https://img.shields.io/discord/641256914684084234?label=&logo=discord&logoColor=ffffff&color=5865F2)](https://discord.gg/HXpF69X)
+[![Plus build](https://github.com/Ya7yaOwnGit/termux-x11-plus/actions/workflows/debug_build.yml/badge.svg?branch=feature%2Fmaterial-expressive-controls)](https://github.com/Ya7yaOwnGit/termux-x11-plus/actions/workflows/debug_build.yml) [![Join the chat at https://gitter.im/termux/termux](https://badges.gitter.im/termux/termux.svg)](https://gitter.im/termux/termux) [![Join the Termux discord server](https://img.shields.io/discord/641256914684084234?label=&logo=discord&logoColor=ffffff&color=5865F2)](https://discord.gg/HXpF69X)
 
 A [Termux](https://termux.com) X11 server add-on app.
+
+> **Termux:X11 Plus** is a community fork of the original Termux:X11 project. It keeps the upstream X-server workflow and adds an optional floating quick-controls panel. See [README-PLUS.md](README-PLUS.md) for Plus-specific features and installation notes. The original setup and troubleshooting instructions below remain the foundation.
 
 ## About
 Termux:X11 is a fully fledged X server. It is built with Android NDK and optimized to be used with Termux.
